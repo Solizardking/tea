@@ -655,7 +655,10 @@ async fn build_and_anchor_proof(
         signature_bytes.as_ref(),
     )
     .await
-    .map(|r| (Some(r.0), Some(r.1)))
+    .map(|(address, signature)| {
+        let signature = (!signature.is_empty()).then_some(signature);
+        (Some(address), signature)
+    })
     .unwrap_or_else(|e| {
         error!("Solana anchor failed: {e:?}");
         (None, None)
@@ -715,7 +718,8 @@ async fn build_and_anchor_proof(
         tdx_backend = evidence.tdx_backend,
         solana_tx = ?solana_tx_sig,
         wallet = ?wallet,
-        "proof anchored"
+        anchor_submitted = anchor_succeeded,
+        "inference proof prepared"
     );
 
     ClawdProof {

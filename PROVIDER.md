@@ -87,7 +87,13 @@ Checks a relying party should perform:
    run a TEE-verified upstream and we observed its ACI headers.
 7. When `SOLANA_KEYPAIR_*` is configured, `_clawd.solana_tx_sig` is non-empty
    and `_clawd.attestation_report_hash` is not 32 zero bytes. Look up the PDA
-   seeded by `["tee_proof_v2", signed_payload_hash]`.
+   seeded by `["tee_proof_v2", signed_payload_hash]`. A derived address alone
+   does not show that a transaction was submitted. When anchoring is disabled
+   or the account already exists, a response can include the PDA without a new
+   transaction signature. The signed receipt omits the Solana anchor event
+   unless this request has both a proof address and a transaction signature.
+   Verify the transaction and account on your intended cluster separately;
+   the receipt is not proof of finality or independent hardware verification.
 
 ## Receipt retention
 

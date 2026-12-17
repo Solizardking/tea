@@ -186,13 +186,12 @@ pub fn issue_receipt(
         json!({"type": "request.forwarded", "body_hash": forwarded_hash}),
         input.upstream.to_event(),
     ];
-    if input.solana_proof_address.is_some() || input.solana_tx_sig.is_some() {
-        event_log.push(json!({
-            "type": "solana.tee_proof_v2",
-            "proof_address": input.solana_proof_address,
-            "tx_sig": input.solana_tx_sig,
-            "signed_payload_hash": input.signed_payload_hash,
-        }));
+    if let Some(event) = solana_anchor_event(
+        input.solana_proof_address,
+        input.solana_tx_sig,
+        input.signed_payload_hash,
+    ) {
+        event_log.push(event);
     }
     event_log.push(json!({
         "type": "response.returned",
@@ -231,6 +230,22 @@ pub fn issue_receipt(
     let signature = identity.sign_receipt_jcs(signing_key, &canonical);
     unsigned.insert("signature".into(), json!(signature));
     Value::Object(unsigned)
+}
+
+fn solana_anchor_event(
+    proof_address: Option<&str>,
+    tx_sig: Option<&str>,
+    signed_payload_hash: Option<&str>,
+) -> Option<Value> {
+    let proof_address = proof_address.filter(|address| !address.is_empty())?;
+    let tx_sig = tx_sig.filter(|signature| !signature.is_empty())?;
+    let signed_payload_hash = signed_payload_hash.filter(|hash| !hash.is_empty())?;
+    Some(json!({
+        "type": "solana.tee_proof_v2",
+        "proof_address": proof_address,
+        "tx_sig": tx_sig,
+        "signed_payload_hash": signed_payload_hash,
+    }))
 }
 
 #[cfg(test)]
@@ -277,6 +292,21 @@ mod tests {
             crate::aci::sha256_hex(jcs(&unsigned).as_bytes()),
             "1bd328e6880a5a12b3915af95ea32111310e04ab9e21ac3d71ce268e33b965c9"
         );
+    }
+
+    #[test]
+    fn anchor_event_requires_address_signature_and_payload() {
+        let hash = Some("hash");
+        assert!(solana_anchor_event(None, None, hash).is_none());
+        assert!(solana_anchor_event(Some("pda"), None, hash).is_none());
+        assert!(solana_anchor_event(Some("pda"), Some(""), hash).is_none());
+        assert!(solana_anchor_event(None, Some("signature"), hash).is_none());
+        assert!(solana_anchor_event(Some("pda"), Some("signature"), None).is_none());
+        let event = solana_anchor_event(Some("pda"), Some("signature"), hash).unwrap();
+        assert_eq!(event["type"], "solana.tee_proof_v2");
+        assert_eq!(event["proof_address"], "pda");
+        assert_eq!(event["tx_sig"], "signature");
+        assert_eq!(event["signed_payload_hash"], "hash");
     }
 
     #[test]

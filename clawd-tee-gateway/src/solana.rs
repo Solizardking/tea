@@ -372,6 +372,7 @@ async fn submit_store_proof_v2(
 
     if sig == Signature::default() {
         warn!(pda = %proof_pda, "StoreProofV2 skipped because the PDA already exists");
+        return Ok((proof_pda.to_string(), String::new()));
     }
 
     Ok((proof_pda.to_string(), sig.to_string()))
